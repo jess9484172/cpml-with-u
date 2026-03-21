@@ -78,11 +78,6 @@ module mod_time_stepping
 
             ! S(x,y)是在计算区域上各个点上的取值
             F = S * ricker_wavelet(t_current, f0)
-            ! 更新记忆项
-            call update_memory_terms(phi_x, phi_y, b, &
-                                   global_da_left_stiffness_matrix_x, global_da_left_stiffness_matrix_y, &
-                                   global_a_stiffness_matrix_x, global_a_stiffness_matrix_y, &
-                                   inverse_mass_matrix, p)
                     
             ! 计算下一时间步
             call time_step_explicit(v2, dt2, inverse_mass_matrix, F, &
@@ -91,6 +86,13 @@ module mod_time_stepping
             ! 更新时间步
             p_old = p
             p = p_new
+
+            ! p_new = (p + p_old)/2.0d0
+            ! 更新记忆项
+            call update_memory_terms(phi_x, phi_y, b, &
+                                   global_da_left_stiffness_matrix_x, global_da_left_stiffness_matrix_y, &
+                                   global_a_stiffness_matrix_x, global_a_stiffness_matrix_y, &
+                                   inverse_mass_matrix, p_new)            
 
             ! 每隔 save_interval 步保存一次波场数据
             if (mod(itimestep, save_interval) == 0) then
@@ -140,7 +142,7 @@ module mod_time_stepping
         n = size(p) 
         allocate(a(n), stat=err)
         if (err /= 0) print *, "a(n): Allocation request denied"
-        ! Compute a = M^(-1) * F - v^2 * K * p
+        ! Compute a = M^(-1) * (F - v^2 * K * p)
         a = F - inverse_mass_matrix * v2 * matmul(stiffness_matrix, p) &
             + v2 * (phi_x + phi_y )  
 

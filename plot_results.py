@@ -381,7 +381,7 @@ def create_pressure_animation_gif(data_frames, output_filename='pressure_animati
     
     # 计算所有帧的全局最小最大值，保持颜色条一致
     all_pressures = np.array([frame['pressure'] for frame in data_frames])
-    vmin = np.min(all_pressures)
+    vmin = -np.max(all_pressures)
     vmax = np.max(all_pressures)
     
     # 创建图形

@@ -139,9 +139,9 @@ contains
     subroutine initialize_parameters()
         ! Domain parameters
         xmin = 0.0d0
-        xmax = 1000.0d0
+        xmax = 800.0d0
         ymin = 0.0d0
-        ymax = 1000.0d0
+        ymax = 800.0d0
 
         vp = 3430.0d0
 
@@ -153,8 +153,8 @@ contains
         print*, "lamda = ", (vp / f0)
 
         ! Mesh parameters
-        nx = 
-        ny = 40
+        nx = 33
+        ny = 33
         nx_ele = nx - 1
         ny_ele = ny - 1
 
@@ -169,18 +169,20 @@ contains
 
             
         ! pml 相关参数 : dx = dmax * ((x-x02)/L_pml)**n
-        num_pml_layers = 4
-        num_of_ele_per_pml_layer = 5
+        num_pml_layers = 2
+        num_of_ele_per_pml_layer = 4
         L_pml = num_pml_layers * num_of_ele_per_pml_layer * ((xmax - xmin) / nx_ele)
         x01 = xmin + L_pml
         x02 = xmax - L_pml
         y01 = ymin + L_pml
         y02 = ymax - L_pml
         n = 2
-        dmax = 90.0d0
-        ! dmax = -log(0.001) * 3 * vp  / (2.0d0 * L_pml) 
+        ! dmax = 90.0d0
+        dmax =  6.8 * 3 * vp  / (2.0d0 * L_pml) 
         print*, "dmax = ", dmax
-        alpha = 3 * f0
+        alpha = 7 * f0
+        print*, "alpha = ", alpha
+        print*, "dmax/(dmax+alpha) :", dmax/(dmax+alpha)
 
         print*, "L_pml = ", L_pml
 
@@ -192,7 +194,7 @@ contains
         
         ! Time parameters
         T = 1.20d0        ! total simulation time (s)
-        cfl_number = 0.40d0 
+        cfl_number = 0.38d0 
 
         dt = cfl_number * min(dx, dy) / vp 
         print*, "dt, dx: ", dt, dx
