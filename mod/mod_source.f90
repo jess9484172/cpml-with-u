@@ -10,8 +10,10 @@ subroutine search_for_source_element(x, y, dx, dy, coor, ele, node_order, ele_nu
     integer, intent(in) :: ele(:,:)
     integer, intent(in) :: node_order(:)
     integer, intent(out) :: ele_num
-    integer :: i, j, k, m, num_elements
-    logical :: found, all_nodes_in_range
+    integer :: i, j, k, num_elements
+    logical :: found
+    real(8) :: xmin_ele, xmax_ele, ymin_ele, ymax_ele
+    real(8) :: xc, yc, d2, d2_best, tol
     
     num_elements = size(ele, 1)
     
@@ -19,30 +21,38 @@ subroutine search_for_source_element(x, y, dx, dy, coor, ele, node_order, ele_nu
     found = .false.
     call binary_search_node(x, y, dx, dy, coor, node_order, found, i)
     
-    ! 第二步，根据节点编号找到其所属的所有单元编号
+    ! 第二步，直接用单元包围盒判断源点归属，避免因阈值设置漏检
+    tol = 1.0d-10
     ele_num = -1
     do j = 1, num_elements
+        xmin_ele = minval(coor(ele(j, :), 1))
+        xmax_ele = maxval(coor(ele(j, :), 1))
+        ymin_ele = minval(coor(ele(j, :), 2))
+        ymax_ele = maxval(coor(ele(j, :), 2))
+
+        if (x >= xmin_ele - tol .and. x <= xmax_ele + tol .and. &
+            y >= ymin_ele - tol .and. y <= ymax_ele + tol) then
+            ele_num = j
+            return
+        end if
+    end do
+
+    ! 兜底：若边界浮点误差导致未命中，选最近单元中心
+    d2_best = huge(1.0d0)
+    do j = 1, num_elements
+        xc = 0.0d0
+        yc = 0.0d0
         do k = 1, size(ele, 2)
-            if (ele(j, k) == i) then
-                ! 检查该单元内所有节点与给定坐标的距离是否都小于(dx, dy)
-                all_nodes_in_range = .true.
-                
-                do m = 1, size(ele, 2)
-                    if (abs(coor(ele(j, m), 1) - x) > dx .or. abs(coor(ele(j, m), 2) - y) > dy) then
-                        all_nodes_in_range = .false.
-                        exit  ! 发现不满足条件的节点，跳出节点检查循环
-                    end if
-                end do
-                
-                ! 如果单元内所有节点都满足条件，则记录单元编号并退出
-                if (all_nodes_in_range) then
-                    ele_num = j
-                    return
-                end if
-                ! 如果有节点不满足条件，直接处理下一个单元
-                exit  ! 跳出内层循环，处理下一个单元
-            end if
+            xc = xc + coor(ele(j, k), 1)
+            yc = yc + coor(ele(j, k), 2)
         end do
+        xc = xc / real(size(ele, 2), 8)
+        yc = yc / real(size(ele, 2), 8)
+        d2 = (xc - x) * (xc - x) + (yc - y) * (yc - y)
+        if (d2 < d2_best) then
+            d2_best = d2
+            ele_num = j
+        end if
     end do
     
 end subroutine

@@ -60,6 +60,15 @@ program fem_for_acoustic_equation
     real(8), allocatable :: global_a_stiffness_matrix_y(:,:)
     real(8), allocatable :: b(:,:)
 
+    ! Sparse triplets extracted from memory matrices
+    integer, allocatable :: da_x_row_idx(:), da_x_col_idx(:)
+    integer, allocatable :: da_y_row_idx(:), da_y_col_idx(:)
+    integer, allocatable :: a_x_row_idx(:), a_x_col_idx(:)
+    integer, allocatable :: a_y_row_idx(:), a_y_col_idx(:)
+    real(8), allocatable :: da_x_values(:), da_y_values(:)
+    real(8), allocatable :: a_x_values(:), a_y_values(:)
+    integer :: da_x_nnz, da_y_nnz, a_x_nnz, a_y_nnz
+
     ! Control parameters
     ! integer :: i
     integer :: total_nodes
@@ -112,6 +121,17 @@ program fem_for_acoustic_equation
                                 global_a_stiffness_matrix_y, &
                                 b)                                    
     print*, "Memory matrices assembled."
+
+    ! Extract nonzeros (triplet format) for later sparse operations
+    call extract_nonzeros(global_da_left_stiffness_matrix_x, da_x_row_idx, da_x_col_idx, da_x_values, da_x_nnz)
+    call extract_nonzeros(global_da_left_stiffness_matrix_y, da_y_row_idx, da_y_col_idx, da_y_values, da_y_nnz)
+    call extract_nonzeros(global_a_stiffness_matrix_x, a_x_row_idx, a_x_col_idx, a_x_values, a_x_nnz)
+    call extract_nonzeros(global_a_stiffness_matrix_y, a_y_row_idx, a_y_col_idx, a_y_values, a_y_nnz)
+
+    print*, "nnz(global_da_left_stiffness_matrix_x) = ", da_x_nnz
+    print*, "nnz(global_da_left_stiffness_matrix_y) = ", da_y_nnz
+    print*, "nnz(global_a_stiffness_matrix_x) = ", a_x_nnz
+    print*, "nnz(global_a_stiffness_matrix_y) = ", a_y_nnz
     ! Initialize fields
     allocate(p(total_nodes))
     allocate(p_old(total_nodes))
@@ -123,8 +143,10 @@ program fem_for_acoustic_equation
     ! Time integration
     call time_iter(f0, vp, dt, nt, nx_ele, ny_ele, ngll, mass_matrix, stiffness_matrix, &
                         b, &
-                        global_da_left_stiffness_matrix_x, global_da_left_stiffness_matrix_y, &
-                        global_a_stiffness_matrix_x, global_a_stiffness_matrix_y, &
+                        da_x_row_idx, da_x_col_idx, da_x_values, &
+                        da_y_row_idx, da_y_col_idx, da_y_values, &
+                        a_x_row_idx, a_x_col_idx, a_x_values, &
+                        a_y_row_idx, a_y_col_idx, a_y_values, &
                         p, p_old, p_new, source_x, source_y, dx, dy, coor_org, ele_org, COOR, ELE, save_interval)
     
     ! Output final pressure field
@@ -153,14 +175,14 @@ contains
         print*, "lamda = ", (vp / f0)
 
         ! Mesh parameters
-        nx = 33
-        ny = 33
+        nx = 27
+        ny = 27
         nx_ele = nx - 1
         ny_ele = ny - 1
 
 
         ! GLL integration parameters
-        ngll = 3
+        ngll = 5
 
         ! Calculate dx and dy for CFL condition
         dx = (xmax - xmin) / nx_ele / (ngll - 1)
@@ -169,8 +191,8 @@ contains
 
             
         ! pml 相关参数 : dx = dmax * ((x-x02)/L_pml)**n
-        num_pml_layers = 2
-        num_of_ele_per_pml_layer = 4
+        num_pml_layers = 1
+        num_of_ele_per_pml_layer = 1
         L_pml = num_pml_layers * num_of_ele_per_pml_layer * ((xmax - xmin) / nx_ele)
         x01 = xmin + L_pml
         x02 = xmax - L_pml
@@ -180,7 +202,8 @@ contains
         ! dmax = 90.0d0
         dmax =  6.8 * 3 * vp  / (2.0d0 * L_pml) 
         print*, "dmax = ", dmax
-        alpha = 7 * f0
+        ! alpha = 4 * f0
+        alpha = dmax
         print*, "alpha = ", alpha
         print*, "dmax/(dmax+alpha) :", dmax/(dmax+alpha)
 
@@ -231,8 +254,62 @@ contains
         if (allocated(p_new)) deallocate(p_new)
         if (allocated(mass_matrix)) deallocate(mass_matrix)
         if (allocated(stiffness_matrix)) deallocate(stiffness_matrix)
+        if (allocated(global_da_left_stiffness_matrix_x)) deallocate(global_da_left_stiffness_matrix_x)
+        if (allocated(global_da_left_stiffness_matrix_y)) deallocate(global_da_left_stiffness_matrix_y)
+        if (allocated(global_a_stiffness_matrix_x)) deallocate(global_a_stiffness_matrix_x)
+        if (allocated(global_a_stiffness_matrix_y)) deallocate(global_a_stiffness_matrix_y)
+        if (allocated(b)) deallocate(b)
+        if (allocated(da_x_row_idx)) deallocate(da_x_row_idx)
+        if (allocated(da_x_col_idx)) deallocate(da_x_col_idx)
+        if (allocated(da_x_values)) deallocate(da_x_values)
+        if (allocated(da_y_row_idx)) deallocate(da_y_row_idx)
+        if (allocated(da_y_col_idx)) deallocate(da_y_col_idx)
+        if (allocated(da_y_values)) deallocate(da_y_values)
+        if (allocated(a_x_row_idx)) deallocate(a_x_row_idx)
+        if (allocated(a_x_col_idx)) deallocate(a_x_col_idx)
+        if (allocated(a_x_values)) deallocate(a_x_values)
+        if (allocated(a_y_row_idx)) deallocate(a_y_row_idx)
+        if (allocated(a_y_col_idx)) deallocate(a_y_col_idx)
+        if (allocated(a_y_values)) deallocate(a_y_values)
 
         write(*,*) 'Memory cleaned up'
     end subroutine clean_up
+
+    subroutine extract_nonzeros(matrix, row_idx, col_idx, values, nnz, tol)
+        real(8), intent(in) :: matrix(:,:)
+        integer, allocatable, intent(out) :: row_idx(:), col_idx(:)
+        real(8), allocatable, intent(out) :: values(:)
+        integer, intent(out) :: nnz
+        real(8), intent(in), optional :: tol
+
+        integer :: i, j, nrow, ncol, k
+        real(8) :: threshold
+
+        nrow = size(matrix, 1)
+        ncol = size(matrix, 2)
+        threshold = 1.0d-14
+        if (present(tol)) threshold = tol
+
+        nnz = 0
+        do i = 1, nrow
+            do j = 1, ncol
+                if (abs(matrix(i, j)) > threshold) nnz = nnz + 1
+            end do
+        end do
+
+        allocate(row_idx(nnz), col_idx(nnz), values(nnz))
+        k = 0
+        do i = 1, nrow
+            do j = 1, ncol
+                if (abs(matrix(i, j)) > threshold) then
+                    k = k + 1
+                    row_idx(k) = i
+                    col_idx(k) = j
+                    values(k) = matrix(i, j)
+                end if
+            end do
+        end do
+
+    end subroutine extract_nonzeros
 
 end program fem_for_acoustic_equation
